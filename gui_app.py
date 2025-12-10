@@ -6,24 +6,12 @@ from PIL import Image, ImageTk
 import os
 import sys
 
-# ========== Helper for PyInstaller ==========
 def resource_path(relative_path):
     try:
-        base_path = sys._MEIPASS  # Path used by PyInstaller
+        base_path = sys._MEIPASS
     except Exception:
-        base_path = os.path.abspath(".")  # Path when running locally
+        base_path = os.path.abspath(".")
     return os.path.join(base_path, relative_path)
-
-# ========== Dropdown Data ==========
-INDIAN_STATES = sorted([
-    "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat",
-    "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh",
-    "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab",
-    "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh",
-    "Uttarakhand", "West Bengal", "Andaman and Nicobar Islands", "Chandigarh",
-    "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir", "Ladakh",
-    "Lakshadweep", "Puducherry"
-])
 
 OMC_OPTIONS = [
     "M/s. Indian Oil Corporation Limited",
@@ -68,11 +56,7 @@ PLACEHOLDER_MAP = {
     "Authorized Person Designation": "authorized_person_designation",
     "Site Address": "site_address",
     "Business Address": "business_address",
-    "Survey No./Khata No./Plot No.": "survey",
-    "Tahsil": "tahsil",
-    "District": "district",
-    "State": "state",
-    "Pin Code": "pincode",
+    "Tank Size": "tanksize",
     "Business Type": "business_type",
     "HSD Consumption (KL /Month)": "hsd_consumption",
     "Supply from Depot": "supply_from_depot",
@@ -85,25 +69,27 @@ MANDATORY_FIELDS = ["Company Name"]
 FIELDS = list(PLACEHOLDER_MAP.keys())
 vehicle_entries = []
 
-# ========== Validation ==========
 def validate_numeric_input(action, value_if_allowed):
-    if action != '1':  # not insertion
+    if action != '1':
         return True
     return value_if_allowed.isdigit()
 
 def add_vehicle_row():
     row = tk.Frame(vehicle_container, bg="#f9f9f9")
     row.pack(pady=4, fill="x")
-    name_entry = ttk.Entry(row, width=25)
-    cap_entry = ttk.Entry(row, width=20, validate="key", validatecommand=vcmd)
-    rc_entry = ttk.Entry(row, width=25)
-    ttk.Label(row, text="Name:").pack(side=tk.LEFT, padx=5)
-    name_entry.pack(side=tk.LEFT, padx=5)
-    ttk.Label(row, text="Capacity:").pack(side=tk.LEFT)
-    cap_entry.pack(side=tk.LEFT, padx=5)
-    ttk.Label(row, text="RC Number:").pack(side=tk.LEFT)
-    rc_entry.pack(side=tk.LEFT, padx=5)
-    vehicle_entries.append((name_entry, cap_entry, rc_entry))
+    rc_entry = ttk.Entry(row, width=18)
+    make_entry = ttk.Entry(row, width=18)
+    model_entry = ttk.Entry(row, width=18)
+    cap_entry = ttk.Entry(row, width=13, validate="key", validatecommand=vcmd)
+    ttk.Label(row, text="Vehicle Number:").pack(side=tk.LEFT, padx=2)
+    rc_entry.pack(side=tk.LEFT, padx=2)
+    ttk.Label(row, text="Make:").pack(side=tk.LEFT, padx=2)
+    make_entry.pack(side=tk.LEFT, padx=2)
+    ttk.Label(row, text="Model:").pack(side=tk.LEFT, padx=2)
+    model_entry.pack(side=tk.LEFT, padx=2)
+    ttk.Label(row, text="Tank Capacity:").pack(side=tk.LEFT, padx=2)
+    cap_entry.pack(side=tk.LEFT, padx=2)
+    vehicle_entries.append((rc_entry, make_entry, model_entry, cap_entry))
 
 def generate():
     replacements = {}
@@ -122,16 +108,25 @@ def generate():
         messagebox.showerror("Missing Info", "❌ 'Company Name' is required.")
         return
 
-    pincode = replacements.get("pincode", "").strip()
-    if not (pincode.isdigit() and len(pincode) == 6):
-        messagebox.showerror("Invalid Input", "❌ Pin Code must be exactly 6 digits.")
-        return
+    vehicles = []
+    for v in vehicle_entries:
+        rc = v[0].get()
+        make = v[1].get()
+        model = v[2].get()
+        cap = v[3].get()
+        if rc or make or model or cap:
+            if not (rc and make and model and cap):
+                messagebox.showerror("Vehicle Row Error", "Please fill ALL vehicle details in each row before generating document.")
+                return
+            vehicles.append((rc, make, model, cap))
 
-    vehicles = [
-        (v[0].get(), v[1].get(), v[2].get())
-        for v in vehicle_entries
-        if v[0].get() and v[1].get().isdigit() and v[2].get()
-    ]
+    print("DEBUG - Vehicles to send to manage.py:", vehicles)
+    for v in vehicles:
+        print("Length of tuple:", len(v), "Value:", v)
+
+    if not vehicles:
+        messagebox.showerror("Missing Info", "❌ At least one complete vehicle entry is required.")
+        return
 
     try:
         output_file = f"{company_name.replace(' ', '_')}.docx"
@@ -141,7 +136,6 @@ def generate():
     except Exception as e:
         messagebox.showerror("Error", str(e))
 
-# ========== GUI Layout ==========
 root = tk.Tk()
 root.title("RPS PESO Document Generator")
 root.geometry("950x780")
@@ -157,7 +151,6 @@ vcmd = (root.register(validate_numeric_input), '%d', '%P')
 header_frame = tk.Frame(root, bg="#f0f4f8")
 header_frame.pack(fill="x", padx=20, pady=(10, 5))
 
-# Compressed Logo (Right-aligned)
 try:
     logo_image = Image.open(resource_path("Repos_logo.png"))
     logo_image = logo_image.resize((60, 40), Image.LANCZOS)
@@ -168,7 +161,6 @@ try:
 except Exception as e:
     print(f"⚠️ Logo load failed: {e}")
 
-# Title (Left)
 title_label = tk.Label(header_frame, text="RPS PESO Document", font=("Segoe UI", 18, "bold"), bg="#f0f4f8", fg="#003366")
 title_label.pack(side=tk.LEFT, padx=20)
 
@@ -182,13 +174,7 @@ input_fields = {}
 for idx, label in enumerate(FIELDS):
     display_label = f"{label} *" if label in MANDATORY_FIELDS else label
     ttk.Label(form_frame, text=display_label).grid(row=idx // 2, column=(idx % 2) * 2, sticky="e", padx=10, pady=6)
-
-    if label == "State":
-        var = tk.StringVar()
-        dropdown = ttk.Combobox(form_frame, textvariable=var, values=INDIAN_STATES, state="readonly", width=40)
-        dropdown.grid(row=idx // 2, column=(idx % 2) * 2 + 1, padx=10, pady=6)
-        input_fields[label] = var
-    elif label == "OMC":
+    if label == "OMC":
         var = tk.StringVar()
         dropdown = ttk.Combobox(form_frame, textvariable=var, values=OMC_OPTIONS, state="readonly", width=40)
         dropdown.grid(row=idx // 2, column=(idx % 2) * 2 + 1, padx=10, pady=6)
@@ -202,7 +188,7 @@ for idx, label in enumerate(FIELDS):
         date_entry = DateEntry(form_frame, width=42, date_pattern="dd-mm-yyyy")
         date_entry.grid(row=idx // 2, column=(idx % 2) * 2 + 1, padx=10, pady=6)
         input_fields[label] = date_entry
-    elif label in ["Pin Code", "HSD Consumption (KL /Month)"]:
+    elif label in [ "HSD Consumption (KL /Month)"]:
         entry = ttk.Entry(form_frame, width=45, validate="key", validatecommand=vcmd)
         entry.grid(row=idx // 2, column=(idx % 2) * 2 + 1, padx=10, pady=6)
         input_fields[label] = entry
